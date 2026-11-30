@@ -116,7 +116,7 @@ npm run preview         # 預覽 dist 正式建置
 - 使用者文字與分享內容只經 `textContent` 或表單值寫入頁面；`innerHTML` 只用於 `src/` 內的字型資料。
 - 分享連結或匯入的 JSON 帶有自訂文案時，預覽上方會說明文字由分享者撰寫、不是字選的內容，並提供「改用示範文字」，避免連結被拿來在本站網域顯示詐騙訊息。使用者自行編輯文字後提示即消失。
 - GitHub Pages 無法設定回應標頭，所以 `<meta>` 無法提供的 `frame-ancestors`（防止被嵌入框架）與來源限制目前無法設定。
-- GitHub Actions 釘選到完整 commit SHA，註解標示對應版本；更新時須同時改 SHA 與註解，Playwright 容器映像版本須與 `package.json` 一致。
+- GitHub Actions 釘選到完整 commit SHA，註解標示對應版本；Playwright 容器映像以版本標籤加 digest 釘選，版本須與 `package.json` 一致。更新時須一併更新 SHA、digest 與註解，避免上游標籤被改指向其他內容。
 
 ## 分享文字搭配
 
