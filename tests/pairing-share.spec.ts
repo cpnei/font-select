@@ -131,3 +131,29 @@ test('pairing examples retain the copy and can be shared after editing', async (
   await expect(page.locator('#pairing-share-summary')).toContainText('Noto Sans TC · 800');
   await expect(page.locator('#pairing-share-summary')).toContainText('Noto Sans TC · 400');
 });
+
+test('labels copy that arrives in a shared link until it is edited or reset', async ({ page }) => {
+  await page.route('https://fonts.googleapis.com/**', route => route.abort());
+  await page.route('https://cdn.jsdelivr.net/**', route => route.abort());
+  const note = page.locator('#pairing-shared-note');
+  const fonts = 'v=1&heading=noto-serif-tc&headingWeight=700&body=noto-sans-tc&bodyWeight=400';
+
+  await page.goto('./#pairing?' + fonts);
+  await expect(page.locator('#pairing-heading-font')).toHaveValue('noto-serif-tc');
+  await expect(note).toBeHidden();
+
+  const scam = new URLSearchParams({ headingText: '您的帳號已停用', bodyText: '請立即撥打客服專線' });
+  await page.goto('./#pairing?' + fonts + '&' + scam);
+  await expect(page.locator('#pairing-preview-heading')).toHaveText('您的帳號已停用');
+  await expect(note).toBeVisible();
+  await expect(note).toContainText('不是字選的內容');
+  await page.getByRole('button', { name: '改用示範文字' }).click();
+  await expect(note).toBeHidden();
+  await expect(page.locator('#pairing-preview-heading')).not.toHaveText('您的帳號已停用');
+  await expect(page.locator('#pairing-body-text')).not.toHaveValue('請立即撥打客服專線');
+
+  await page.evaluate(hash => { location.hash = hash; }, '#pairing?' + fonts + '&' + scam + '&x=1');
+  await expect(note).toBeVisible();
+  await page.locator('#pairing-heading-text').fill('我自己的標題');
+  await expect(note).toBeHidden();
+});

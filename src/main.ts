@@ -6,6 +6,7 @@ import { normalizeSearch, orderedFonts, type CatalogSort } from './catalog-order
 import { FontLoader, type LoadStatus } from './loader';
 import { randomizeHeroFont } from './hero-font';
 import { pairingExamples } from './pairing-examples';
+import pairingSample from './pairing-sample.json' with { type: 'json' };
 import {
   maxShareFileSize, maxShareUrlLength, pairingRoles, pairingSpec, pairingUrl, readPairingSpec, readPairingUrl,
   type Pairing, type PairingChoice, type PairingRole,
@@ -206,13 +207,17 @@ function updatePairing() {
   schedulePairingFontRequest();
 }
 
-function applyPairing(pairing: Pairing) {
+const sharedNote = $('#pairing-shared-note');
+
+/** Text from a link or file was written by whoever sent it, so label it until the visitor edits or resets it. */
+function applyPairing(pairing: Pairing, fromSender = false) {
   for (const role of pairingRoles) {
     const { font, weight, text } = pairing[role];
     fields[role].font.value = font.id;
     setPairingWeightOptions(role, font, weight);
     fields[role].text.value = text;
   }
+  if (fromSender) sharedNote.hidden = pairingRoles.every(role => pairing[role].text === pairingSample[role]);
   updatePairing();
 }
 
@@ -527,7 +532,10 @@ $('#clear-text').addEventListener('click', () => { setPreviewText(''); input.foc
 for (const role of pairingRoles) {
   const { font, text, weight } = fields[role];
   setPairingWeightOptions(role, fontById.get(font.value)!);
-  text.addEventListener('input', event => { if (!(event as InputEvent).isComposing) updatePairing(); });
+  text.addEventListener('input', event => {
+    sharedNote.hidden = true;
+    if (!(event as InputEvent).isComposing) updatePairing();
+  });
   text.addEventListener('compositionend', updatePairing);
   font.addEventListener('change', () => {
     pairingActivated = true;
@@ -635,7 +643,7 @@ importFile.addEventListener('change', async () => {
   try {
     if (file.size > maxShareFileSize) throw new Error();
     const pairing = readPairingSpec(JSON.parse(await file.text()));
-    applyPairing(pairing);
+    applyPairing(pairing, true);
     if (location.hash.startsWith('#pairing?')) history.replaceState(null, '', '#pairing');
     shareDialog.close();
     notify('已匯入文字搭配。');
@@ -649,7 +657,7 @@ function openSharedPairing() {
     const pairing = readPairingUrl(location.hash);
     if (!pairing) return;
     if (shareDialog.open) shareDialog.close();
-    applyPairing(pairing);
+    applyPairing(pairing, true);
   } catch {
     notify('無法讀取分享連結。請確認網址是否完整。');
   }
@@ -658,6 +666,13 @@ function openSharedPairing() {
   section.scrollIntoView({ block: 'start', behavior: 'instant' });
 }
 window.addEventListener('hashchange', openSharedPairing);
+$('#pairing-shared-reset').addEventListener('click', () => {
+  for (const role of pairingRoles) fields[role].text.value = pairingSample[role];
+  sharedNote.hidden = true;
+  updatePairing();
+  fields.heading.text.focus();
+  notify('已改用示範文字。');
+});
 
 $('#search').addEventListener('input', event => { query = (event.target as HTMLInputElement).value; renderCatalog(); });
 const sortControl = $<HTMLSelectElement>('#catalog-sort');

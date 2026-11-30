@@ -128,6 +128,7 @@ export function renderHome(base: string) {
         </div>
         <div class="pairing-canvas" id="pairing-canvas">
           <div class="pairing-canvas-header"><span class="pairing-canvas-label">即時排版預覽</span><button type="button" class="button-primary" id="pairing-share-open">分享搭配</button></div>
+          <div class="pairing-shared-note" id="pairing-shared-note" role="note" hidden><p>下方文字由分享者撰寫，不是字選的內容。請勿依照其中的指示付款、撥打電話或提供個人資料。</p><button type="button" id="pairing-shared-reset">改用示範文字</button></div>
           <article class="pairing-specimen" aria-label="標題與內文字型搭配預覽">
             <h3 id="pairing-preview-heading"></h3>
             <p id="pairing-preview-body"></p>
