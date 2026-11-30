@@ -9,6 +9,12 @@ test('all catalog fonts load, change weights and render new text', async ({ page
   page.on('pageerror', error => errors.push(error.message));
   const requests: string[] = [];
   page.on('request', request => requests.push(request.url()));
+  // A font source on an origin missing from src/csp.ts is blocked on the live site; name the origin when that happens.
+  await page.addInitScript(() => {
+    const blocked: string[] = [];
+    (window as unknown as { cspBlocked: string[] }).cspBlocked = blocked;
+    document.addEventListener('securitypolicyviolation', event => blocked.push(`${event.effectiveDirective} ${event.blockedURI}`));
+  });
   await page.goto('./');
   expect(requests.filter(url => url.endsWith('.ttf'))).toHaveLength(0);
   for (const card of await page.locator('#font-grid .font-card').all()) {
@@ -36,6 +42,7 @@ test('all catalog fonts load, change weights and render new text', async ({ page
     await expect(card).toHaveAttribute('data-status', 'ready', { timeout: 35000 });
     await expect(card.locator('.font-preview')).toHaveCSS('font-weight', '700');
   }
+  expect(await page.evaluate(() => (window as unknown as { cspBlocked: string[] }).cspBlocked), 'add these origins to src/csp.ts').toEqual([]);
   const loadedFamilies = await page.evaluate(() => Array.from(document.fonts).filter(font => font.status === 'loaded').map(font => font.family.replaceAll('"', '')));
   for (const family of new Set(fonts.map(fontFamily))) {
     expect(loadedFamilies).toContain(family);

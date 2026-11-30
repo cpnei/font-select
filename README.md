@@ -112,7 +112,7 @@ npm run preview         # 預覽 dist 正式建置
 
 ## 安全措施
 
-- 正式建置的首頁帶有 `<meta>` Content-Security-Policy：腳本只能來自本站；樣式與字型只能來自本站、Google Fonts 與 jsDelivr；`<noscript>` 內的樣式以 SHA-256 雜湊放行。開發伺服器會注入行內樣式，所以 `npm run dev` 不套用。允許的網域定義在 `src/csp.ts`。新增其他網域的字型來源時須加入該處；`npm test` 會檢查目錄裡每個外部 CSS 的網域都在名單內。CSS 內再引用的字型檔網域只能連網驗證，所以也要在本機執行 `npm run test:fonts`（CI 不跑這項）。
+- 正式建置的首頁帶有 `<meta>` Content-Security-Policy：腳本只能來自本站；樣式與字型只能來自本站、Google Fonts 與 jsDelivr；`<noscript>` 內的樣式以 SHA-256 雜湊放行。開發伺服器會注入行內樣式，所以 `npm run dev` 不套用。允許的網域定義在 `src/csp.ts`。新增其他網域的字型來源時須加入該處；`npm test` 會檢查目錄裡每個外部 CSS 的網域都在名單內。CSS 內再引用的字型檔網域只能連網驗證：新增字型時請在本機執行 `npm run test:fonts`；GitHub Actions 也會每週一早上（臺灣時間）以 `.github/workflows/font-sources.yml` 連網載入全部字型，發現來源失效或被 CSP 擋下就會失敗並通知。也可在 Actions 頁面手動執行。
 - 使用者文字與分享內容只經 `textContent` 或表單值寫入頁面；`innerHTML` 只用於 `src/` 內的字型資料。
 - 分享連結或匯入的 JSON 帶有自訂文案時，預覽上方會說明文字由分享者撰寫、不是字選的內容，並提供「改用示範文字」，避免連結被拿來在本站網域顯示詐騙訊息。使用者自行編輯文字後提示即消失。
 - GitHub Pages 無法設定回應標頭，所以 `<meta>` 無法提供的 `frame-ancestors`（防止被嵌入框架）與來源限制目前無法設定。

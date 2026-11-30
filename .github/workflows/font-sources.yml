@@ -1,0 +1,40 @@
+name: Check live font sources
+
+# Weekly, load every catalog font from its real source with the production
+# CSP. Pull requests block external fonts to stay deterministic, so this is
+# what notices a source that moved, went offline, or needs a new CSP origin.
+on:
+  schedule:
+    - cron: '17 1 * * 1' # Mondays 09:17 Taiwan time
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: font-sources
+  cancel-in-progress: true
+
+jobs:
+  fonts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    container:
+      # Keep in step with pages.yml and the Playwright version in package.json.
+      image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test:fonts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: font-sources-report
+          path: test-results/
+          retention-days: 14
