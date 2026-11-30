@@ -110,6 +110,14 @@ npm run preview         # 預覽 dist 正式建置
 - 罕用字、Emoji 與未收錄字元可能使用系統替代字型。載入成功不表示所有字元皆被該字型收錄；首版不做逐字缺字偵測。
 - 不提供帳號、跨裝置同步、離線保證、追蹤分析或圖片匯出。
 
+## 安全措施
+
+- 正式建置的首頁帶有 `<meta>` Content-Security-Policy：腳本只能來自本站；樣式與字型只能來自本站、Google Fonts 與 jsDelivr；`<noscript>` 內的樣式以 SHA-256 雜湊放行。開發伺服器會注入行內樣式，所以 `npm run dev` 不套用。新增其他網域的字型來源時，須同步更新 `vite.config.ts` 的 `contentSecurityPolicy`，並執行 `npm run test:fonts`。
+- 使用者文字與分享內容只經 `textContent` 或表單值寫入頁面；`innerHTML` 只用於 `src/` 內的字型資料。
+- 分享連結或匯入的 JSON 帶有自訂文案時，預覽上方會說明文字由分享者撰寫、不是字選的內容，並提供「改用示範文字」，避免連結被拿來在本站網域顯示詐騙訊息。使用者自行編輯文字後提示即消失。
+- GitHub Pages 無法設定回應標頭，所以 `<meta>` 無法提供的 `frame-ancestors`（防止被嵌入框架）與來源限制目前無法設定。
+- GitHub Actions 釘選到完整 commit SHA，註解標示對應版本；更新時須同時改 SHA 與註解，Playwright 容器映像版本須與 `package.json` 一致。
+
 ## 分享文字搭配
 
 在文字搭配區選擇「分享搭配」。收件人可開啟連結直接預覽，或從同一面板匯入 JSON。連結的搭配資訊在網址 fragment（`#` 後方），網站沒有儲存分享內容的服務。若附上的文案讓連結超過 2,000 字元，請使用 JSON。
@@ -131,7 +139,7 @@ GitHub Pages 有流量限制，所以這些輸出與搭配 JSON 都不列出本�
 
 1. 從作者官方來源確認繁體中文支援、OFL 授權、網頁嵌入與散布條件。
 2. 在 `src/fonts.ts` 新增 `FontDefinition`：唯一 ID、中英文名稱、作者、分類、描述、真實支援字重、官方來源／下載連結、授權檔與 loader。Google Fonts 設定 family 和 axis；CJK 網頁字型設定家族、釘選的 CSS URL、字重與字寬。
-3. Google Fonts 使用正確的 API 參數；外部 CSS 必須具備 unicode-range 並釘選可重現的套件版本；本地原始字型放入 `assets/fonts/`，產生的 WOFF2 放入 `public/fonts/` 並採按需載入。加入完整原始授權文件，使用固定來源更新 `assets.lock.json` 的位元組數與 SHA-256；再執行 `npm run assets:fonts` 更新 WOFF2 與最佳化資產鎖。
+3. Google Fonts 使用正確的 API 參數；外部 CSS 必須具備 unicode-range 並釘選可重現的套件版本，網域不在現有 CSP 內時須一併加入；本地原始字型放入 `assets/fonts/`，產生的 WOFF2 放入 `public/fonts/` 並採按需載入。加入完整原始授權文件，使用固定來源更新 `assets.lock.json` 的位元組數與 SHA-256；再執行 `npm run assets:fonts` 更新 WOFF2 與最佳化資產鎖。
 4. 同步首頁精選數量、README 與目錄完整性測試；執行單元、瀏覽器及真實字型測試。`catalog.json` 與 `llms.txt` 會自動包含新字型。
 
 目前目錄收錄五十七款。納入條件是來源可追溯、授權可用於網頁預覽、繁中字形或繁中版本可確認，並能按需載入。搜尋清單與未納入字型的理由整理在 [`docs/font-catalog-research.md`](docs/font-catalog-research.md)。

@@ -1,4 +1,5 @@
-import { defineConfig } from 'vite';
+import { createHash } from 'node:crypto';
+import { defineConfig, type HtmlTagDescriptor } from 'vite';
 import { fonts } from './src/fonts.ts';
 import { renderHome } from './src/view.ts';
 import { buildCatalog, catalogPath, llmsPath, renderLlmsTxt } from './src/agent-catalog.ts';
@@ -16,6 +17,27 @@ const agentFiles = (url: string): Record<string, { type: string; source: string 
   };
 };
 
+/**
+ * Production pages may only run this site's scripts and load styles and fonts from this site, Google Fonts and the
+ * pinned jsDelivr packages. Inline styles are allowed by hash. A <meta> policy cannot set frame-ancestors.
+ */
+function contentSecurityPolicy(html: string): HtmlTagDescriptor {
+  const inlineStyles = Array.from(html.matchAll(/<style>([\s\S]*?)<\/style>/g),
+    ([, css]) => `'sha256-${createHash('sha256').update(css).digest('base64')}'`);
+  const policy = [
+    "default-src 'self'",
+    "script-src 'self'",
+    ['style-src', "'self'", 'https://fonts.googleapis.com', 'https://cdn.jsdelivr.net', ...inlineStyles].join(' '),
+    "font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net",
+    "img-src 'self' data:",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'none'",
+  ].join('; ');
+  return { tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: policy }, injectTo: 'head-prepend' };
+}
+
 export default defineConfig({
   base,
   define: {
@@ -28,10 +50,12 @@ export default defineConfig({
       name: 'font-select-html',
       transformIndexHtml: {
         order: 'post',
-        handler(html) {
+        handler(html, { server }) {
           return {
             html: html.replace('<div id="app"></div>', () => `<div id="app">${renderHome(base)}</div>`),
             tags: [
+              // The dev server injects inline styles for hot reload, so only built pages get the policy.
+              ...(server ? [] : [contentSecurityPolicy(html)]),
               {
                 tag: 'script',
                 attrs: { type: 'application/ld+json' },
