@@ -41,7 +41,8 @@ test('shares both weights and restores text only when selected', async ({ page }
   });
   expect(json.heading).not.toHaveProperty('text');
   expect(json.body).not.toHaveProperty('text');
-  expect(json.heading.webFont.woff2Url).toContain('line-seed-tw-700.woff2');
+  expect(json.heading.webFont).toEqual({ hosting: 'self-host' });
+  expect(JSON.stringify(json)).not.toMatch(/\.woff2\b/);
 
   await page.getByRole('button', { name: '複製預覽連結' }).click();
   await expect(manualCopy).toHaveValue(/headingWeight=700/);

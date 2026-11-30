@@ -1,12 +1,20 @@
 import { defineConfig } from 'vite';
 import { fonts } from './src/fonts.ts';
 import { renderHome } from './src/view.ts';
+import { buildCatalog, catalogPath, llmsPath, renderLlmsTxt } from './src/agent-catalog.ts';
 
 const base = '/font-select/';
 const siteUrl = new URL(base, 'https://cpnei.github.io').href;
 const siteName = '字選 Font Select';
 const title = '免費繁體中文字型預覽與比較｜字選 Font Select';
 const description = `用自己的文字預覽與比較 ${fonts.length} 款可商用的繁體中文開源字型，試搭標題和內文，並查看字型下載與授權資訊。`;
+const agentFiles = (url: string): Record<string, { type: string; source: string }> => {
+  const site = { url, name: siteName, description };
+  return {
+    [catalogPath]: { type: 'application/json; charset=utf-8', source: JSON.stringify(buildCatalog(site), null, 2) + '\n' },
+    [llmsPath]: { type: 'text/plain; charset=utf-8', source: renderLlmsTxt(site) },
+  };
+};
 
 export default defineConfig({
   base,
@@ -39,11 +47,28 @@ export default defineConfig({
                 }).replace(/</g, '\\u003c'),
                 injectTo: 'head',
               },
+              {
+                tag: 'link',
+                attrs: { rel: 'alternate', type: 'application/json', href: base + catalogPath, title: '字型目錄 JSON' },
+                injectTo: 'head',
+              },
             ],
           };
         },
       },
+      configureServer(server) {
+        server.middlewares.use((req, res, next) => {
+          const path = req.url?.split('?')[0] ?? '';
+          const file = path.startsWith(base) ? agentFiles(`http://${req.headers.host}${base}`)[path.slice(base.length)] : undefined;
+          if (!file) return next();
+          res.setHeader('Content-Type', file.type);
+          res.end(file.source);
+        });
+      },
       generateBundle() {
+        for (const [fileName, { source }] of Object.entries(agentFiles(siteUrl))) {
+          this.emitFile({ type: 'asset', fileName, source });
+        }
         this.emitFile({
           type: 'asset',
           fileName: 'sitemap.xml',

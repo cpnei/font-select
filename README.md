@@ -114,14 +114,25 @@ npm run preview         # 預覽 dist 正式建置
 
 在文字搭配區選擇「分享搭配」。收件人可開啟連結直接預覽，或從同一面板匯入 JSON。連結的搭配資訊在網址 fragment（`#` 後方），網站沒有儲存分享內容的服務。若附上的文案讓連結超過 2,000 字元，請使用 JSON。
 
-AI 代理人可讀取版本 1 JSON 的 `heading` 和 `body`，將 `fontWeight` 與適用時的 `fontStretch` 套用到對應角色。桌面排版可從 `downloadUrl` 取得官方字型。網頁可依 `webFont.stylesheetUrl` 載入 CSS，或用 `webFont.woff2Url` 與選定字重自行宣告 `@font-face`，再套用 `webFont.family`。授權全文在 `licenseUrl`。只有明確選擇附文案時，輸出才包含各角色的 `text`。
+AI 代理人可讀取版本 1 JSON 的 `heading` 和 `body`，將 `fontWeight` 與適用時的 `fontStretch` 套用到對應角色。桌面排版可從 `downloadUrl` 取得官方字型。`webFont.hosting` 為 `public-cdn` 時，網頁可依 `webFont.stylesheetUrl` 載入 CSS 並套用 `webFont.family`；為 `self-host` 時，須從 `downloadUrl` 取得官方檔自行託管。授權全文在 `licenseUrl`。只有明確選擇附文案時，輸出才包含各角色的 `text`。
+
+## 給 AI 代理人
+
+建置時會從 `src/fonts.ts` 另外輸出兩個靜態檔，跟網頁共用同一份字型定義：
+
+- [`catalog.json`](https://cpnei.github.io/font-select/catalog.json)：全部字型的 ID、分類、字重、官方下載、授權與每個字重的網頁載入方式，另附搭配連結的網址樣板。
+- [`llms.txt`](https://cpnei.github.io/font-select/llms.txt)：給代理人的入口說明。
+
+目錄欄位、搭配連結參數、搭配 JSON 格式與相容性承諾都寫在 [`docs/agent-interface.md`](docs/agent-interface.md)。`npm run dev` 時這兩個檔也可從本機網址取得。修改這些格式時，須同步更新規格文件；同一版內只新增欄位，不刪除或改變既有欄位。
+
+GitHub Pages 有流量限制，所以這些輸出與搭配 JSON 都不列出本站字型檔的網址。這類字型標為 `hosting: "self-host"`，由使用者從 `downloadUrl` 取得官方檔自行託管；單元測試會檢查輸出裡的本站網址只有首頁、目錄、授權與搭配連結。GitHub Pages 無法設定來源限制，所以這只能避免本站主動提供網址，無法阻止別人從頁面的網路請求找出檔案。
 
 ## 新增或更新字型
 
 1. 從作者官方來源確認繁體中文支援、OFL 授權、網頁嵌入與散布條件。
 2. 在 `src/fonts.ts` 新增 `FontDefinition`：唯一 ID、中英文名稱、作者、分類、描述、真實支援字重、官方來源／下載連結、授權檔與 loader。Google Fonts 設定 family 和 axis；CJK 網頁字型設定家族、釘選的 CSS URL、字重與字寬。
 3. Google Fonts 使用正確的 API 參數；外部 CSS 必須具備 unicode-range 並釘選可重現的套件版本；本地原始字型放入 `assets/fonts/`，產生的 WOFF2 放入 `public/fonts/` 並採按需載入。加入完整原始授權文件，使用固定來源更新 `assets.lock.json` 的位元組數與 SHA-256；再執行 `npm run assets:fonts` 更新 WOFF2 與最佳化資產鎖。
-4. 同步首頁精選數量、README 與目錄完整性測試；執行單元、瀏覽器及真實字型測試。
+4. 同步首頁精選數量、README 與目錄完整性測試；執行單元、瀏覽器及真實字型測試。`catalog.json` 與 `llms.txt` 會自動包含新字型。
 
 目前目錄收錄五十七款。納入條件是來源可追溯、授權可用於網頁預覽、繁中字形或繁中版本可確認，並能按需載入。搜尋清單與未納入字型的理由整理在 [`docs/font-catalog-research.md`](docs/font-catalog-research.md)。
 

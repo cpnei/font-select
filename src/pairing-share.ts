@@ -1,4 +1,5 @@
 import { assetUrl, fontById, type FontDefinition } from './fonts.ts';
+import { fontStretch, licenseUrl, publishedFamily, webFontSpec } from './font-spec.ts';
 import sample from './pairing-sample.json' with { type: 'json' };
 
 export const pairingRoles = ['heading', 'body'] as const;
@@ -7,39 +8,32 @@ export const pairingTextLimits = { heading: 80, body: 400 };
 export interface PairingChoice { font: FontDefinition; weight: number; text: string }
 export type Pairing = Record<PairingRole, PairingChoice>;
 
-const version = 1;
-const fragment = '#pairing?';
+export const pairingSpecVersion = 1;
+export const pairingFragment = '#pairing?';
 export const maxShareUrlLength = 2000;
 export const maxShareFileSize = 16 * 1024;
 
 function fontSpec({ font, weight, text }: PairingChoice, includeText: boolean) {
-  const source = font.loader;
-  const webFont = source.kind === 'local'
-    ? { family: source.family, woff2Url: new URL(assetUrl(source.files[weight].path), location.href).href }
-    : source.kind === 'stylesheet'
-      ? { family: source.family, stylesheetUrl: typeof source.stylesheet === 'string' ? source.stylesheet : source.stylesheet[weight] }
-      : { family: source.family, stylesheetUrl: 'https://fonts.googleapis.com/css2?' + new URLSearchParams({
-          family: source.family + source.axis, display: 'swap',
-        }) };
-
+  const siteUrl = new URL(assetUrl(''), location.href).href;
+  const stretch = fontStretch(font);
   return {
     fontId: font.id,
     name: font.name,
-    fontFamily: source.kind === 'local' ? source.originalFamily : source.family,
+    fontFamily: publishedFamily(font),
     fontWeight: weight,
-    ...(source.kind === 'stylesheet' && source.stretch ? { fontStretch: source.stretch } : {}),
+    ...(stretch ? { fontStretch: stretch } : {}),
     sourceUrl: font.sourceUrl,
     downloadUrl: font.downloadUrl,
     license: font.license,
-    licenseUrl: new URL(assetUrl(font.licensePath), location.href).href,
-    webFont,
+    licenseUrl: licenseUrl(font, siteUrl),
+    webFont: webFontSpec(font, weight),
     ...(includeText ? { text } : {}),
   };
 }
 
 export function pairingSpec(pairing: Pairing, includeText: boolean) {
   return JSON.stringify({
-    version,
+    version: pairingSpecVersion,
     heading: fontSpec(pairing.heading, includeText),
     body: fontSpec(pairing.body, includeText),
   }, null, 2);
@@ -47,14 +41,14 @@ export function pairingSpec(pairing: Pairing, includeText: boolean) {
 
 export function pairingUrl(pairing: Pairing, includeText: boolean) {
   const url = new URL(assetUrl(''), location.href);
-  const params = new URLSearchParams({ v: String(version) });
+  const params = new URLSearchParams({ v: String(pairingSpecVersion) });
   for (const role of pairingRoles) {
     const choice = pairing[role];
     params.set(role, choice.font.id);
     params.set(role + 'Weight', String(choice.weight));
     if (includeText) params.set(role + 'Text', choice.text);
   }
-  url.hash = fragment + params;
+  url.hash = pairingFragment + params;
   return url.href;
 }
 
@@ -71,14 +65,14 @@ function readChoice(value: unknown, role: PairingRole): PairingChoice {
 export function readPairingSpec(value: unknown): Pairing {
   if (!value || typeof value !== 'object') throw new Error();
   const spec = value as Record<string, unknown>;
-  if (spec.version !== version) throw new Error();
+  if (spec.version !== pairingSpecVersion) throw new Error();
   return { heading: readChoice(spec.heading, 'heading'), body: readChoice(spec.body, 'body') };
 }
 
 export function readPairingUrl(hash: string): Pairing | undefined {
-  if (!hash.startsWith(fragment)) return;
+  if (!hash.startsWith(pairingFragment)) return;
   if (hash.length > maxShareUrlLength) throw new Error();
-  const params = new URLSearchParams(hash.slice(fragment.length));
+  const params = new URLSearchParams(hash.slice(pairingFragment.length));
   const choice = (role: PairingRole) => ({
     fontId: params.get(role),
     fontWeight: Number(params.get(role + 'Weight')),
